@@ -62,7 +62,7 @@ function todayPlan(){var n=new Date();if(n.getFullYear()!==2026||n.getMonth()!==
 /* ---------- pages ---------- */
 function home(){
   var cours=parc('go'),h='';
-  h+='<div class="hero"><div><h1>Bonjour la candidate</h1><p>Concours MEF – techniciens des finances 3e grade, spécialité génie civil. Écrit le dimanche 27 décembre 2026, présence à 8h00 avec CNIE et convocation.</p></div><div class="count"><b>J-'+daysLeft()+'</b><span>avant l\'écrit</span></div></div>';
+  h+='<div class="hero"><div><h1>Bonjour</h1><p>Concours MEF – techniciens des finances 3e grade, spécialité génie civil. Écrit le dimanche 27 décembre 2026, présence à 8h00 avec CNIE et convocation.</p></div><div class="count"><b>J-'+daysLeft()+'</b><span>avant l\'écrit</span></div></div>';
   var t=todayPlan();
   if(t){h+='<section><div class="card today"><span class="tag real">Programme du jour</span> <span class="meta">'+PHASES[t[6]]+(t[7]?' · '+t[7]+' h au programme aujourd\'hui (tu peux en faire plus)':'')+'</span><h3>'+(t[4]?'D\'abord : ':'')+esc(t[2])+'</h3><div class="row">'+planLinks(t[3])+'</div>'+(t[4]?'<h3 style="margin-top:8px">Ensuite : '+esc(t[4])+'</h3><div class="row">'+planLinks(t[5])+'</div>':'')+'</div></section>';}
   h+='<section><h2>Mes parcours</h2><div class="grid">';
