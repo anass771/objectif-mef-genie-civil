@@ -3,7 +3,74 @@
 var P=window.P, KEY='mefgc_v1', app=document.getElementById('app');
 var S=load();
 function load(){try{var s=JSON.parse(localStorage.getItem(KEY));if(s)return s;}catch(e){}return {lecons:{},quiz:{},exams:[],disserts:{},exam:null};}
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}}
+function save(){S._t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}push();}
+/* ---------- compte et synchronisation (uniquement en ligne ; en double-clic, le site reste hors ligne) ---------- */
+var SB='https://eybhiweeqyvfpznzywts.supabase.co',SBK='sb_publishable_cDr33FiRFRtlmMri8H-ong_J4FO2g9a',AUTH=/^https?:$/.test(location.protocol),AK='mefgc_auth',SES=null,authMsg='',pushT=null,refP=null,lastPull=0;
+try{SES=JSON.parse(localStorage.getItem(AK));}catch(e){}
+function api(path,opt,tok){opt=opt||{};var h={'apikey':SBK,'Content-Type':'application/json'};if(tok)h.Authorization='Bearer '+tok;for(var k in (opt.headers||{}))h[k]=opt.headers[k];opt.headers=h;return fetch(SB+path,opt);}
+function setSes(j){SES=j?{a:j.access_token,r:j.refresh_token,x:Date.now()+(j.expires_in||3600)*1000,u:j.user.id,e:j.user.email}:null;try{if(SES)localStorage.setItem(AK,JSON.stringify(SES));else localStorage.removeItem(AK);}catch(e){}}
+function token(){
+  if(!SES)return Promise.reject(new Error('session'));
+  if(SES.x-Date.now()>60000)return Promise.resolve(SES.a);
+  if(refP)return refP;
+  refP=api('/auth/v1/token?grant_type=refresh_token',{method:'POST',body:JSON.stringify({refresh_token:SES.r})}).then(function(r){return r.json().then(function(j){refP=null;if(!r.ok||!j.access_token){if(r.status>=400&&r.status<500){setSes(null);authMsg='Ta session a expiré : reconnecte-toi.';render();}throw new Error('session');}setSes(j);return SES.a;});},function(e){refP=null;throw e;});
+  return refP;
+}
+function syncUI(t){var e=document.getElementById('sync');if(e)e.textContent=t;}
+function push(){if(!AUTH||!SES)return;clearTimeout(pushT);pushT=setTimeout(pushNow,1200);}
+function pushNow(){
+  clearTimeout(pushT);pushT=null;if(!AUTH||!SES)return Promise.resolve();
+  S._u=SES.u;var body=JSON.stringify({user_id:SES.u,data:S,updated_at:new Date().toISOString()});
+  return token().then(function(t){return api('/rest/v1/progress?on_conflict=user_id',{method:'POST',keepalive:body.length<60000,headers:{Prefer:'resolution=merge-duplicates,return=minimal'},body:body},t);}).then(function(r){syncUI(r.ok?'Enregistré en ligne':'Non enregistré en ligne');},function(){syncUI('Hors connexion');});
+}
+function hasData(x){return !!(x&&(Object.keys(x.lecons||{}).length||Object.keys(x.quiz||{}).length||(x.exams||[]).length||Object.keys(x.err||{}).length||x.exam));}
+function pull(){
+  if(!AUTH||!SES)return Promise.resolve();lastPull=Date.now();
+  if(pushT)return pushNow();
+  return token().then(function(t){return api('/rest/v1/progress?select=data&user_id=eq.'+SES.u,{},t);}).then(function(r){if(!r.ok)throw new Error('pull');return r.json();}).then(function(rows){
+    var R=rows&&rows[0]&&rows[0].data;
+    if(S._u&&S._u!==SES.u){S=load0();}
+    if(R&&R._t&&R._t>(S._t||0)){S=R;S._u=SES.u;try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}syncUI('Enregistré en ligne');render();}
+    else if(hasData(S)&&(!R||(S._t||0)>(R._t||0)||!S._t)){if(!S._t)S._t=Date.now();pushNow();}
+    else{S._u=SES.u;syncUI('Enregistré en ligne');}
+  }).catch(function(){syncUI('Hors connexion');});
+}
+function load0(){return {lecons:{},quiz:{},exams:[],disserts:{},exam:null};}
+function authErr(j){var m=(j&&(j.error_description||j.msg||j.message||j.error_code||j.error))||'';
+  if(/invalid login|invalid_credentials/i.test(m))return 'E-mail ou mot de passe incorrect.';
+  if(/not confirmed/i.test(m))return 'Ouvre d\'abord le lien de confirmation reçu par e-mail, puis reconnecte-toi.';
+  if(/already registered|already exists/i.test(m))return 'Un compte existe déjà avec cet e-mail : clique sur « Se connecter ».';
+  if(/signups? not allowed|signup.*disabled/i.test(m))return 'Les inscriptions sont fermées.';
+  if(/password/i.test(m))return 'Mot de passe refusé : au moins 8 caractères.';
+  if(/rate limit/i.test(m))return 'Trop d\'essais : attends quelques minutes.';
+  return 'Erreur : '+(m||'connexion impossible');}
+function doAuth(mode){
+  var e=document.getElementById('au_e').value.trim(),p=document.getElementById('au_p').value;
+  if(!e||p.length<8){authMsg='Saisis ton e-mail et un mot de passe d\'au moins 8 caractères.';render();return;}
+  authMsg='Un instant…';var m=document.getElementById('au_m');if(m)m.textContent=authMsg;
+  var path=mode==='up'?'/auth/v1/signup?redirect_to='+encodeURIComponent(location.origin+location.pathname):'/auth/v1/token?grant_type=password';
+  api(path,{method:'POST',body:JSON.stringify({email:e,password:p})}).then(function(r){return r.json().then(function(j){
+    if(r.ok&&j.access_token){authMsg='';setSes(j);render();pull();}
+    else if(r.ok&&mode==='up'){authMsg='Compte créé. Ouvre le lien de confirmation reçu par e-mail (la page qui s\'ouvre peut être vide, c\'est normal), puis reviens ici et clique sur « Se connecter ».';render();}
+    else{authMsg=authErr(j);render();}
+  });}).catch(function(){authMsg='Pas de connexion internet.';render();});
+}
+function logout(){
+  var fin=function(){var t=SES&&SES.a;if(t)api('/auth/v1/logout',{method:'POST'},t).catch(function(){});setSes(null);try{localStorage.removeItem(KEY);}catch(e){}S=load0();Q=null;authMsg='';location.hash='#/';render();};
+  pushNow().then(fin,fin);
+}
+function pageLogin(){
+  return '<div class="card auth"><h1>Connexion</h1><p class="lead">Connecte-toi pour retrouver ta progression sur ton ordinateur comme sur ton téléphone.</p>'+
+  '<form id="authf"><label>E-mail<input id="au_e" type="email" autocomplete="username" required></label><label>Mot de passe<input id="au_p" type="password" autocomplete="current-password" minlength="8" required></label>'+
+  '<div class="row" style="margin-top:14px"><button class="btn" type="submit">Se connecter</button><button class="btn ghost" type="button" id="au_up">Créer mon compte</button></div>'+
+  '<p class="meta" id="au_m" style="margin-top:12px">'+esc(authMsg)+'</p></form></div>';
+}
+if(AUTH){
+  document.addEventListener('submit',function(e){if(e.target&&e.target.id==='authf'){e.preventDefault();doAuth('in');}});
+  document.addEventListener('click',function(e){var t=e.target;if(!t||!t.id)return;if(t.id==='au_up'){e.preventDefault();doAuth('up');}else if(t.id==='logout'){e.preventDefault();if(confirm('Se déconnecter ? Ta progression reste enregistrée en ligne.'))logout();}});
+  document.addEventListener('visibilitychange',function(){if(!SES)return;if(document.visibilityState==='hidden'){if(pushT)pushNow();}else if(Date.now()-lastPull>5000)pull();});
+  window.addEventListener('focus',function(){if(SES&&Date.now()-lastPull>5000)pull();});
+}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
 function allModules(){var r=[];P.parcours.forEach(function(p){p.modules.forEach(function(m){m._p=p;r.push(m);});});return r;}
@@ -287,6 +354,8 @@ function exportTxt(){
 }
 /* ---------- routeur ---------- */
 function render(){
+  document.body.className=(AUTH?'':'noauth')+(AUTH&&!SES?' anon':'');
+  if(AUTH&&!SES){app.innerHTML=pageLogin();return;}
   if(tick){clearInterval(tick);tick=null;}
   var r=location.hash.replace(/^#\/?/,'').split('/'),h,nav='home';
   switch(r[0]){
@@ -322,7 +391,7 @@ app.addEventListener('click',function(e){
   else if(d.newexam){if(S.exam&&!S.exam.done&&!confirm('Abandonner l\'examen en cours ?'))return;newExam();location.hash='#/examen';render();window.scrollTo(0,0);}
   else if(d.submit){if(!confirm('Rendre la copie maintenant ?'))return;grab();submitExam();render();window.scrollTo(0,0);}
   else if(d.export){var x=document.getElementById('exp');x.style.display='block';x.textContent=exportTxt();if(navigator.clipboard)navigator.clipboard.writeText(x.textContent).catch(function(){});t.textContent='Résumé copié (et affiché ci-dessous)';}
-  else if(d.reset){if(confirm('Effacer toute la progression enregistrée sur cet ordinateur ?')){localStorage.removeItem(KEY);S=load();render();}}
+  else if(d.reset){if(confirm('Effacer toute la progression enregistrée ?')){localStorage.removeItem(KEY);S=load();save();render();}}
   else if(d.chrono){var end=Date.now()+(+d.chrono)*60000;if(tick)clearInterval(tick);tick=setInterval(function(){var c=document.getElementById('dclock');if(!c){clearInterval(tick);return;}var l=(end-Date.now())/1000;c.textContent=l>0?fmt(l):'Temps écoulé';},1000);}
 });
 app.addEventListener('change',function(e){var t=e.target;
@@ -334,5 +403,5 @@ app.addEventListener('input',function(e){var t=e.target;
   if(t.id==='dtxt'){var id=location.hash.split('/')[2];S.disserts[id]=t.value;save();count();}
 });
 allModules().forEach(function(m){(m.quiz||[]).forEach(function(q,i){if(!q[4])q[4]=origine(m,i,q);});});
-render();
+render();if(AUTH&&SES)pull();
 })();

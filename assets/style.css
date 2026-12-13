@@ -79,3 +79,10 @@ table.t th{background:#f3f1ea}
 .today{border:2px solid var(--gold);background:#fffdf6}
 @media(max-width:760px){.burger{display:block}nav{display:none;width:100%;margin:0}nav.open{display:flex}.top{flex-wrap:wrap;padding:10px 14px}.hero{grid-template-columns:1fr}.lesson{padding:20px 16px}h1{font-size:1.5rem}.timer{top:56px}}
 @media print{.top,.foot,.btn,.crumb{display:none}body{background:#fff}}
+
+/* compte */
+.noauth #logout,.noauth #sync,.anon #nav,.anon #burger{display:none!important}
+.sync{font-size:12px;opacity:.75;align-self:center;margin-left:6px;white-space:nowrap}
+.auth{max-width:440px;margin:40px auto}
+.auth label{display:block;margin:14px 0 0;font-weight:600}
+.auth input{display:block;width:100%;box-sizing:border-box;padding:11px 12px;margin-top:5px;border:1px solid #c5d0cb;border-radius:8px;font:inherit;background:#fff;color:inherit}
