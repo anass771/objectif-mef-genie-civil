@@ -140,5 +140,5 @@ quiz:[
 ]}
 );
 var seed=11;function rnd(){seed=(seed*16807)%2147483647;return seed/2147483647;}
-A.modules.forEach(function(m){if(!/^a1[1-4]$/.test(m.id))return;m.quiz.forEach(function(q){var good=q[1][q[2]],o=q[1].slice();for(var i=o.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1)),t=o[i];o[i]=o[j];o[j]=t;}q[1]=o;q[2]=o.indexOf(good);});});
+A.modules.forEach(function(m){if(!/^a1[1-4]$/.test(m.id))return;m.quiz.forEach(function(q){var good=q[1][q[2]],o=q[1].slice();q.o=q[1].slice();for(var i=o.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1)),t=o[i];o[i]=o[j];o[j]=t;}q[1]=o;q[2]=o.indexOf(good);});});
 })();

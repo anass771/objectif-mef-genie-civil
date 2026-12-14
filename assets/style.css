@@ -86,3 +86,13 @@ table.t th{background:#f3f1ea}
 .auth{max-width:440px;margin:40px auto}
 .auth label{display:block;margin:14px 0 0;font-weight:600}
 .auth input{display:block;width:100%;box-sizing:border-box;padding:11px 12px;margin-top:5px;border:1px solid #c5d0cb;border-radius:8px;font:inherit;background:#fff;color:inherit}
+
+/* langue */
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden;margin:4px 0 12px;background:var(--card)}
+.lang button{border:0;background:none;padding:6px 16px;cursor:pointer;font:inherit;color:var(--mut)}
+.lang button.on{background:var(--acc);color:#fff}
+.rtl,[dir=rtl]{font-family:"Segoe UI","Noto Naskh Arabic","Traditional Arabic",Tahoma,Arial,sans-serif}
+.rtl{direction:rtl;text-align:right;line-height:1.9}
+.lesson.rtl th,.lesson.rtl td{text-align:right}
+.opt.rtl{text-align:right}
+.exq [dir=rtl] label{text-align:right}

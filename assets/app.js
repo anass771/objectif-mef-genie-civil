@@ -30,7 +30,7 @@ function pull(){
   return token().then(function(t){return api('/rest/v1/progress?select=data&user_id=eq.'+SES.u,{},t);}).then(function(r){if(!r.ok)throw new Error('pull');return r.json();}).then(function(rows){
     var R=rows&&rows[0]&&rows[0].data;
     if(S._u&&S._u!==SES.u){S=load0();}
-    if(R&&R._t&&R._t>(S._t||0)){S=R;S._u=SES.u;try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}syncUI('Enregistré en ligne');render();}
+    if(R&&R._t&&R._t>(S._t||0)){S=R;S._u=SES.u;if(window.__relink)window.__relink();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){}syncUI('Enregistré en ligne');render();}
     else if(hasData(S)&&(!R||(S._t||0)>(R._t||0)||!S._t)){if(!S._t)S._t=Date.now();pushNow();}
     else{S._u=SES.u;syncUI('Enregistré en ligne');}
   }).catch(function(){syncUI('Hors connexion');});
@@ -71,6 +71,14 @@ if(AUTH){
   document.addEventListener('visibilitychange',function(){if(!SES)return;if(document.visibilityState==='hidden'){if(pushT)pushNow();}else if(Date.now()-lastPull>5000)pull();});
   window.addEventListener('focus',function(){if(SES&&Date.now()-lastPull>5000)pull();});
 }
+var AR=window.AR||{};
+function isAr(){return S.lang==='ar';}
+function qv(q){var a=isAr()&&q[5];return a?{q:a.q,c:a.c,e:a.e||'',ar:1}:{q:q[0],c:q[1],e:q[3]||'',ar:0};}
+function rt(v){return v?' dir="rtl" class="rtl"':'';}
+function mAr(m){return isAr()&&m&&m._ar?m._ar:null;}
+function mt(m){var a=mAr(m);return a&&a.t?a.t:m.titre;}
+function hasAr(m){return !!(m&&(m._ar||(m.quiz||[]).some(function(q){return q[5];})));}
+function langBar(){return '<div class="lang" role="group" aria-label="Langue"><button data-lang="fr" class="'+(isAr()?'':'on')+'">Français</button><button data-lang="ar" class="'+(isAr()?'on':'')+'">العربية</button></div>';}
 function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
 function allModules(){var r=[];P.parcours.forEach(function(p){p.modules.forEach(function(m){m._p=p;r.push(m);});});return r;}
@@ -148,7 +156,7 @@ function home(){
 }
 function pageParcours(id){
   var p=parc(id);if(!p)return home();
-  var h='<div class="crumb"><a href="#/">Accueil</a> › '+esc(p.titre)+'</div><h1>'+esc(p.titre)+'</h1><p class="lead">'+esc(p.sous)+'</p>';
+  var h='<div class="crumb"><a href="#/">Accueil</a> › '+esc(p.titre)+'</div>'+(p.id==='A'?langBar():'')+'<h1>'+esc(p.titre)+'</h1><p class="lead">'+esc(p.sous)+'</p>';
   if(p.note)h+='<div class="box w">'+p.note+'</div>';
   var GL=['Méthode','Étape 1 – Cours par thème','Étape 2 – Questions des concours passés (priorité)','Étape 3 – Séries d\'entraînement (créations)'];
   function grp(m){if(p.groupe!=='concours')return -1;if(m.id==='b0')return 0;if(SRC[m.id])return 2;return (m.lecons&&m.lecons.length)?1:3;}
@@ -158,7 +166,7 @@ function pageParcours(id){
   ms.forEach(function(o){var m=o.m,x=modProgress(m),b=S.quiz[m.id];
     if(o.g!==cur){if(cur!==-2)h+='</div>';cur=o.g;if(o.g>=0)h+='<h2 style="margin-top:22px">'+GL[o.g]+'</h2>';h+='<div class="list">';}
     n++;
-    h+='<a href="#/m/'+m.id+'"><span class="dot '+(x>=1?'done':'')+'">'+(x>=1?'✓':'')+'</span><span class="grow"><b>'+n+'. '+esc(m.titre)+'</b>'+(m.reel?' <span class="tag real">Sujet réel</span>':'')+'<br><span class="meta">'+(m.lecons?m.lecons.length:0)+' leçon(s) · '+(m.quiz?m.quiz.length:0)+' questions'+(b?' · meilleur score '+pct(b.best)+' %':'')+'</span></span><span style="width:90px">'+bar(x)+'</span></a>';});
+    h+='<a href="#/m/'+m.id+'"><span class="dot '+(x>=1?'done':'')+'">'+(x>=1?'✓':'')+'</span><span class="grow"><b>'+n+'. '+esc(mt(m))+'</b>'+(m.reel?' <span class="tag real">Sujet réel</span>':'')+'<br><span class="meta">'+(m.lecons?m.lecons.length:0)+' leçon(s) · '+(m.quiz?m.quiz.length:0)+' questions'+(b?' · meilleur score '+pct(b.best)+' %':'')+'</span></span><span style="width:90px">'+bar(x)+'</span></a>';});
   h+='</div>';
   return h;
 }
@@ -176,20 +184,20 @@ function pageConcours(){
 }
 function pageModule(id){
   var m=mod(id);if(!m)return home();var p=m._p,b=S.quiz[m.id];
-  var h='<div class="crumb"><a href="#/">Accueil</a> › <a href="#/p/'+p.id+'">'+esc(p.titre)+'</a> › '+esc(m.titre)+'</div><h1>'+esc(m.titre)+'</h1>';
-  if(m.reel)h+='<p><span class="tag real">Sujet réel</span> '+esc(m.reel)+'</p>';
+  var h='<div class="crumb"><a href="#/">Accueil</a> › <a href="#/p/'+p.id+'">'+esc(p.titre)+'</a> › '+esc(m.titre)+'</div>'+(hasAr(m)?langBar():'')+'<h1'+rt(mAr(m))+'>'+esc(mt(m))+'</h1>';
+  if(m.reel)h+='<p'+rt(mAr(m)&&mAr(m).reel)+'><span class="tag real">Sujet réel</span> '+esc(mAr(m)&&mAr(m).reel?mAr(m).reel:m.reel)+'</p>';
   if(m.quiz&&m.quiz.length){var oc={R:0,D:0,G:0};m.quiz.forEach(function(q){oc[(q[4]||'G').charAt(0)]++;});h+='<p class="meta">Origine des '+m.quiz.length+' questions : '+(oc.R?'<span class="tag real">'+oc.R+' de concours</span> ':'')+(oc.D?'<span class="tag warn">'+oc.D+' adaptées d\'un concours</span> ':'')+(oc.G?'<span class="tag gen">'+oc.G+' créations</span>':'')+'</p>';}
-  if(m.resume)h+='<p class="lead">'+esc(m.resume)+'</p>';
+  if(m.resume)h+='<p class="lead"'+(mAr(m)&&mAr(m).r?' dir="rtl" style="text-align:right"':'')+'>'+esc(mAr(m)&&mAr(m).r?mAr(m).r:m.resume)+'</p>';
   h+='<div class="list">';
-  (m.lecons||[]).forEach(function(l,i){var d=S.lecons[m.id+'/'+i];h+='<a href="#/l/'+m.id+'/'+i+'"><span class="dot '+(d?'done':'')+'">'+(d?'✓':'')+'</span><span class="grow">Leçon '+(i+1)+' — '+esc(l.t)+'</span><span class="meta">Lire</span></a>';});
+  (m.lecons||[]).forEach(function(l,i){var d=S.lecons[m.id+'/'+i];h+='<a href="#/l/'+m.id+'/'+i+'"><span class="dot '+(d?'done':'')+'">'+(d?'✓':'')+'</span><span class="grow">Leçon '+(i+1)+' — '+esc(mAr(m)&&mAr(m).l&&mAr(m).l[i]?mAr(m).l[i].t:l.t)+'</span><span class="meta">Lire</span></a>';});
   if(m.quiz&&m.quiz.length){var ok=b&&b.best>=0.7;h+='<a href="#/q/'+m.id+'"><span class="dot '+(ok?'done':'')+'">'+(ok?'✓':'')+'</span><span class="grow"><b>Quiz — '+m.quiz.length+' questions</b>'+(b?'<br><span class="meta">Dernier : '+pct(b.last)+' % · meilleur : '+pct(b.best)+' % · '+b.n+' tentative(s)</span>':'<br><span class="meta">Validé à partir de 70 %</span>')+'</span><span class="btn small">'+(b?'Refaire':'Commencer')+'</span></a>';}
   h+='</div>';
   return h;
 }
 function pageLecon(id,i){
-  var m=mod(id);i=+i;if(!m||!m.lecons||!m.lecons[i])return home();var l=m.lecons[i],p=m._p;
+  var m=mod(id);i=+i;if(!m||!m.lecons||!m.lecons[i])return home();var l=m.lecons[i],p=m._p,LA=mAr(m)&&mAr(m).l&&mAr(m).l[i];
   var h='<div class="crumb"><a href="#/p/'+p.id+'">'+esc(p.titre)+'</a> › <a href="#/m/'+m.id+'">'+esc(m.titre)+'</a> › Leçon '+(i+1)+'</div>';
-  h+='<article class="lesson"><h1>'+esc(l.t)+'</h1>'+l.h+'</article><div class="row" style="margin-top:18px">';
+  h+=(m._ar&&m._ar.l&&m._ar.l[i]?langBar():'')+'<article class="lesson'+(LA?' rtl" dir="rtl':'')+'"><h1>'+esc(LA?LA.t:l.t)+'</h1>'+(LA?LA.h:l.h)+'</article><div class="row" style="margin-top:18px">';
   var next=i+1<m.lecons.length?'#/l/'+m.id+'/'+(i+1):(m.quiz&&m.quiz.length?'#/q/'+m.id:(m._p&&m._p.id==='C'?'#/d':'#/m/'+m.id));
   h+='<button class="btn" data-done="'+m.id+'/'+i+'" data-next="'+next+'">'+(S.lecons[m.id+'/'+i]?'Suivant':'Terminé, suivant')+' →</button>';
   if(i>0)h+='<a class="btn ghost" href="#/l/'+m.id+'/'+(i-1)+'">← Précédent</a>';
@@ -207,16 +215,17 @@ function pageQuiz(id){
     if(ER&&!Q.saved){save();Q.saved=true;}
     if(!Q.saved){S.quiz[m.id]={best:Math.max(b.best,sc),last:sc,n:b.n+1,date:new Date().toISOString().slice(0,10)};save();Q.saved=true;}
     h+='<div class="qcard"><div class="score">'+Q.ok+' / '+Q.qs.length+'</div><p>'+(ER?(Q.ok+' erreur(s) corrigée(s) et retirée(s) de la liste. '+(Q.wrong.length?'Les autres y restent.':'Bravo, la liste est vide.')):(sc>=0.7?'Module validé. ':'Il faut 70 % pour valider : relis les leçons puis recommence. '))+'</p>';
-    if(Q.wrong.length){h+='<h3>À revoir</h3>';Q.wrong.forEach(function(q){h+='<div class="exp">'+tagO(q)+'<br><b>'+esc(q[0])+'</b><br><b class="k">Réponse : '+esc(q[1][q[2]])+'</b><br>'+esc(q[3]||'')+'</div>';});}
+    if(Q.wrong.length){h+='<h3>À revoir</h3>';Q.wrong.forEach(function(q){var V=qv(q);h+='<div class="exp">'+tagO(q)+'<div'+rt(V.ar)+'><b>'+esc(V.q)+'</b><br><b class="k">'+(V.ar?'الجواب: ':'Réponse : ')+esc(V.c[q[2]])+'</b><br>'+esc(V.e)+'</div></div>';});}
     if(ER)h+='<div class="row" style="margin-top:16px">'+(Q.wrong.length?'<button class="btn" data-requiz="_err">Refaire celles qui restent</button>':'')+'<a class="btn ghost" href="#/faibles">Retour aux points faibles</a></div></div>';
     else h+='<div class="row" style="margin-top:16px"><button class="btn" data-requiz="'+m.id+'">Recommencer</button><a class="btn ghost" href="#/m/'+m.id+'">Retour au module</a><a class="btn ghost" href="#/faibles">Voir mes points faibles</a></div></div>';
     return h;
   }
-  var q=Q.qs[Q.i];
-  h+='<div class="qcard"><div class="meta sp row"><span>Question '+(Q.i+1)+' / '+Q.qs.length+'</span><span>'+Q.ok+' bonne(s) réponse(s)</span></div>'+bar(Q.i/Q.qs.length)+'<p style="margin:12px 0 0">'+tagO(q)+'</p><h2 style="margin-top:6px">'+esc(q[0])+'</h2>';
-  q[1].forEach(function(c,k){var cl='opt';if(Q.ans!==null){if(k===q[2])cl+=' good';else if(k===Q.ans)cl+=' bad';}
-    h+='<button class="'+cl+'" data-ans="'+k+'" '+(Q.ans!==null?'disabled':'')+'>'+esc(c)+'</button>';});
-  if(Q.ans!==null){h+='<div class="exp">'+(Q.ans===q[2]?'<b class="k">Correct.</b> ':'<b class="ko">Incorrect.</b> ')+esc(q[3]||'')+(Q.ans!==q[2]?(function(){var c=aReviser(q);return c?'<br><b>À réviser :</b> <a href="#/l/'+c.m.id+'/'+c.i+'">'+esc(c.m.titre)+' › '+esc(c.l.t)+'</a>':'';})():'')+'</div><div class="row" style="margin-top:14px"><button class="btn" data-qnext="1">'+(Q.i+1<Q.qs.length?'Question suivante':'Voir mon score')+' →</button></div>';}
+  var q=Q.qs[Q.i],V=qv(q);
+  if(q[5])h+=langBar();
+  h+='<div class="qcard"><div class="meta sp row"><span>Question '+(Q.i+1)+' / '+Q.qs.length+'</span><span>'+Q.ok+' bonne(s) réponse(s)</span></div>'+bar(Q.i/Q.qs.length)+'<p style="margin:12px 0 0">'+tagO(q)+'</p><h2 style="margin-top:6px"'+(V.ar?' dir="rtl" class="rtl"':'')+'>'+esc(V.q)+'</h2>';
+  V.c.forEach(function(c,k){var cl='opt'+(V.ar?' rtl':'');if(Q.ans!==null){if(k===q[2])cl+=' good';else if(k===Q.ans)cl+=' bad';}
+    h+='<button class="'+cl+'" data-ans="'+k+'" '+(Q.ans!==null?'disabled':'')+(V.ar?' dir="rtl"':'')+'>'+esc(c)+'</button>';});
+  if(Q.ans!==null){h+='<div class="exp">'+(Q.ans===q[2]?'<b class="k">Correct.</b> ':'<b class="ko">Incorrect.</b> ')+'<span'+(V.ar?' dir="rtl" class="rtl" style="display:block"':'')+'>'+esc(V.e)+'</span>'+(Q.ans!==q[2]?(function(){var c=aReviser(q);return c?'<br><b>À réviser :</b> <a href="#/l/'+c.m.id+'/'+c.i+'">'+esc(c.m.titre)+' › '+esc(c.l.t)+'</a>':'';})():'')+'</div><div class="row" style="margin-top:14px"><button class="btn" data-qnext="1">'+(Q.i+1<Q.qs.length?'Question suivante':'Voir mon score')+' →</button></div>';}
   h+='</div>';return h;
 }
 /* ---------- points faibles ---------- */
@@ -232,11 +241,11 @@ function aReviser(q){
     if(sc>bs){bs=sc;best=c;}});
   return bs>=2?best:null;
 }
-function noteErr(q,rep){var E=S.err||(S.err={}),e=E[q[0]]||{n:0};e.n++;e.d=new Date().toISOString().slice(0,10);e.rep=(rep===undefined||rep===null)?null:q[1][rep];e.q=[q[0],q[1],q[2],q[3]||'',q[4]||''];E[q[0]]=e;}
+function noteErr(q,rep){var E=S.err||(S.err={}),e=E[q[0]]||{n:0};e.n++;e.d=new Date().toISOString().slice(0,10);e.rep=(rep===undefined||rep===null)?null:q[1][rep];e.q=[q[0],q[1],q[2],q[3]||'',q[4]||''];if(q[5])e.q[5]=q[5];E[q[0]]=e;}
 function noteOk(q){if(S.err&&S.err[q[0]])delete S.err[q[0]];}
 function errList(){var E=S.err||{};return Object.keys(E).map(function(k){return E[k];}).sort(function(a,b){return (b.n-a.n)||(a.d<b.d?1:-1);});}
 function pageFaibles(){
-  var L=errList(),h='<div class="crumb"><a href="#/">Accueil</a> › Points faibles</div><h1>Mes points faibles</h1>';
+  var L=errList(),h='<div class="crumb"><a href="#/">Accueil</a> › Points faibles</div><h1>Mes points faibles</h1>'+(errList().some(function(e){return e.q[5];})?langBar():'');
   h+='<p class="lead">Chaque question à laquelle tu réponds faux, dans un quiz ou un examen blanc, est gardée ici avec la bonne réponse et la leçon à relire. Elle disparaît de la liste dès que tu y réponds juste.</p>';
   if(!L.length){h+='<div class="box">Aucune erreur enregistrée pour le moment. Fais un quiz ou un examen blanc : tes erreurs viendront se ranger ici.</div>';}
   else{
@@ -248,11 +257,11 @@ function pageFaibles(){
     ordre.forEach(function(k){var g=G[k];h+='<tr><td>'+esc(g.t)+(g.m?'<br><span class="meta">'+esc(g.m._p.titre)+'</span>':'')+'</td><td><b>'+g.l.length+'</b></td><td>'+(g.m?'<a class="btn small ghost" href="#/m/'+g.m.id+'">Ouvrir le module</a>':'')+'</td></tr>';});
     h+='</table>';
     ordre.forEach(function(k){var g=G[k];h+='<h2 style="margin-top:26px">'+esc(g.t)+' <span class="meta">· '+g.l.length+' erreur(s)</span></h2>';
-      g.l.forEach(function(e){var q=e.q,c=CM[q[0]];
-        h+='<div class="exq"><div>'+tagO(q)+(e.n>1?' <span class="tag warn">ratée '+e.n+' fois</span>':'')+' <span class="meta">'+e.d+'</span></div><p><b>'+esc(q[0])+'</b></p>';
-        h+='<p style="margin:4px 0"><b class="ko">Ta réponse :</b> '+(e.rep?esc(e.rep):'pas de réponse')+'</p>';
-        h+='<p style="margin:4px 0"><b class="k">Bonne réponse :</b> '+esc(q[1][q[2]])+'</p>';
-        if(q[3])h+='<div class="exp">'+esc(q[3])+'</div>';
+      g.l.forEach(function(e){var q=e.q,c=CM[q[0]],V=qv(q),ix=q[1].indexOf(e.rep);
+        h+='<div class="exq"><div>'+tagO(q)+(e.n>1?' <span class="tag warn">ratée '+e.n+' fois</span>':'')+' <span class="meta">'+e.d+'</span></div><p'+rt(V.ar)+'><b>'+esc(V.q)+'</b></p>';
+        h+='<p style="margin:4px 0"><b class="ko">Ta réponse :</b> '+(e.rep?'<span'+(V.ar&&ix>=0?' dir="rtl"':'')+'>'+esc(V.ar&&ix>=0?V.c[ix]:e.rep)+'</span>':'pas de réponse')+'</p>';
+        h+='<p style="margin:4px 0"><b class="k">Bonne réponse :</b> <span'+(V.ar?' dir="rtl"':'')+'>'+esc(V.c[q[2]])+'</span></p>';
+        if(V.e)h+='<div class="exp"'+(V.ar?' dir="rtl" style="text-align:right"':'')+'>'+esc(V.e)+'</div>';
         h+='<p style="margin:8px 0 0">'+(c?'<b>À réviser :</b> <a href="#/l/'+c.m.id+'/'+c.i+'">'+esc(c.m.titre)+' › '+esc(c.l.t)+'</a>':'<span class="meta">Pas de leçon précise pour cette question : retiens l\'explication ci-dessus.</span>')+'</p></div>';});});
   }
   var ms=allModules().filter(function(m){return m.quiz&&m.quiz.length&&S.quiz[m.id]&&S.quiz[m.id].best<0.7;});
@@ -286,10 +295,11 @@ function pageExamens(){
   return h;
 }
 function exq(q,key,E){
-  var h='<div class="exq"><div>'+tagO(q)+'</div><p>'+esc(q[0])+'</p>';
-  q[1].forEach(function(c,k){var cl='';if(E.done){if(k===q[2])cl='good';else if(E.rep[key]===k)cl='bad';}
+  var V=qv(q),h='<div class="exq"><div>'+tagO(q)+'</div><div'+rt(V.ar)+'><p>'+esc(V.q)+'</p>';
+  V.c.forEach(function(c,k){var cl='';if(E.done){if(k===q[2])cl='good';else if(E.rep[key]===k)cl='bad';}
     h+='<label class="'+cl+'"><input type="radio" name="'+key+'" value="'+k+'" '+(E.rep[key]===k?'checked':'')+' '+(E.done?'disabled':'')+'> '+esc(c)+'</label>';});
-  if(E.done){var cR=E.rep[key]!==q[2]?aReviser(q):null;h+='<div class="exp">'+(E.rep[key]===undefined?'<b class="ko">Sans réponse.</b> ':'')+esc(q[3]||'')+(cR?'<br><b>À réviser :</b> <a href="#/l/'+cR.m.id+'/'+cR.i+'">'+esc(cR.m.titre)+' › '+esc(cR.l.t)+'</a>':'')+'</div>';}
+  h+='</div>';
+  if(E.done){var cR=E.rep[key]!==q[2]?aReviser(q):null;h+='<div class="exp">'+(E.rep[key]===undefined?'<b class="ko">Sans réponse.</b> ':'')+'<span'+(V.ar?' dir="rtl" class="rtl" style="display:block"':'')+'>'+esc(V.e)+'</span>'+(cR?'<br><b>À réviser :</b> <a href="#/l/'+cR.m.id+'/'+cR.i+'">'+esc(cR.m.titre)+' › '+esc(cR.l.t)+'</a>':'')+'</div>';}
   return h+'</div>';
 }
 var GRID=['Introduction avec accroche, problématique et annonce du plan','Deux ou trois parties équilibrées avec transitions','Au moins trois exemples marocains précis (programme, loi, chiffre sûr)','Conclusion qui répond à la question et ouvre','Langue correcte, copie propre, longueur tenue dans le temps'];
@@ -298,14 +308,14 @@ function pageExamen(){
   if(!E.done){var left=E.dur-(Date.now()-E.t0)/1000;
     h+='<div class="timer"><span>Examen blanc en cours</span><b id="clock">'+fmt(left)+'</b></div>';}
   else{var r=E.res;h+='<div class="qcard" style="max-width:none;margin-bottom:18px"><div class="score">'+r.total.toFixed(2)+' / 20</div><p>Partie A : '+r.a.toFixed(2)+' / 5 ('+r.na+' sur 20) · Partie B : '+r.b.toFixed(2)+' / 10 ('+r.nb+' sur 40) · Partie C : '+r.c+' / 5 (auto-évaluation)</p><p class="meta">'+(r.total>=12?'Au-dessus du seuil de 12/20.':'En dessous du seuil de 12/20 : tes erreurs sont rangées dans la page Points faibles, avec la leçon à relire.')+' La note de dissertation est indicative ; pour une vraie correction, colle ton texte dans une conversation avec Claude.</p><div class="row"><a class="btn" href="#/faibles">Voir mes points faibles</a><a class="btn ghost" href="#/examens">Retour aux examens</a></div></div>';}
-  h+='<h2>Partie A – Questions communes (20 × 0,25 pt)</h2>'+compo(E.a);E.a.forEach(function(q,i){h+=exq(q,'a'+i,E);});
+  h+=langBar()+'<p class="meta">Le choix de langue s\'applique à la partie A et au sujet de dissertation ; la partie B reste en français.</p><h2>Partie A – Questions communes (20 × 0,25 pt)</h2>'+compo(E.a);E.a.forEach(function(q,i){h+=exq(q,'a'+i,E);});
   h+='<h2 style="margin-top:26px">Partie B – Génie civil (40 × 0,25 pt)</h2>'+compo(E.b);E.b.forEach(function(q,i){h+=exq(q,'b'+i,E);});
   h+='<h2 style="margin-top:26px">Partie C – Dissertation (5 pts)</h2>';
   if(s)h+='<div class="box">'+(s.reel?'<span class="tag real">Sujet réel</span>':'<span class="tag gen">Sujet probable (généré)</span>')+' <span class="meta">'+esc(s.source)+'</span><br><b>Sujet :</b> '+esc(s.titre)+(s.ar?'<div class="ar">'+esc(s.ar)+'</div>':'')+'</div>';
-  h+='<textarea id="extxt" '+(E.done?'readonly':'')+' placeholder="Rédige ici (ou sur papier, comme le jour du concours).">'+esc(E.txt||'')+'</textarea>';
+  h+='<textarea id="extxt" dir="auto" '+(E.done?'readonly':'')+' placeholder="Rédige ici (ou sur papier, comme le jour du concours).">'+esc(E.txt||'')+'</textarea>';
   if(!E.done){h+='<h3 style="margin-top:16px">Auto-évaluation de la dissertation (1 point par critère tenu)</h3>';GRID.forEach(function(g,i){h+='<label style="display:block"><input type="checkbox" data-grid="'+i+'" '+(E.grid[i]?'checked':'')+'> '+g+'</label>';});
     h+='<div class="row" style="margin-top:20px"><button class="btn" data-submit="1">Rendre la copie et voir la correction</button></div>';}
-  else if(s){h+='<h3 style="margin-top:16px">Plan proposé</h3><div class="lesson">'+s.plan+'</div>';}
+  else if(s){h+='<h3 style="margin-top:16px">Plan proposé</h3><div class="lesson'+(isAr()&&s._p?' rtl" dir="rtl':'')+'">'+(isAr()&&s._p?s._p:s.plan)+'</div>';}
   return h;
 }
 function submitExam(){
@@ -316,19 +326,20 @@ function submitExam(){
 }
 /* ---------- dissertation ---------- */
 function pageDissList(){
-  var p=parc('C'),h='<div class="crumb"><a href="#/">Accueil</a> › <a href="#/concours">Préparation concours</a> › Dissertation</div><h1>Partie C – Dissertation</h1><p class="lead">5 points en 2024 et 2025, 7 points en 2023. Le sujet est posé en arabe et en français ; on répond dans la langue de son choix, sur une vingtaine de lignes à une page et demie.</p>';
-  if(p){h+='<h2>Méthode</h2><div class="list">';p.modules.forEach(function(m){(m.lecons||[]).forEach(function(l,i){var d=S.lecons[m.id+'/'+i];h+='<a href="#/l/'+m.id+'/'+i+'"><span class="dot '+(d?'done':'')+'">'+(d?'✓':'')+'</span><span class="grow">'+esc(l.t)+'</span></a>';});});h+='</div>';}
+  var p=parc('C'),h='<div class="crumb"><a href="#/">Accueil</a> › <a href="#/concours">Préparation concours</a> › Dissertation</div>'+langBar()+'<h1>Partie C – Dissertation</h1><p class="lead">5 points en 2024 et 2025, 7 points en 2023. Le sujet est posé en arabe et en français ; on répond dans la langue de son choix, sur une vingtaine de lignes à une page et demie.</p>';
+  if(p){h+='<h2>Méthode</h2><div class="list">';p.modules.forEach(function(m){(m.lecons||[]).forEach(function(l,i){var d=S.lecons[m.id+'/'+i];h+='<a href="#/l/'+m.id+'/'+i+'"><span class="dot '+(d?'done':'')+'">'+(d?'✓':'')+'</span><span class="grow"'+(mAr(m)?' dir="rtl" style="text-align:right"':'')+'>'+esc(mAr(m)&&mAr(m).l[i]?mAr(m).l[i].t:l.t)+'</span></a>';});});h+='</div>';}
   h+='<h2 style="margin-top:26px">Sujets</h2><div class="list">';
-  P.sujets.forEach(function(s){var d=S.disserts[s.id];h+='<a href="#/d/'+s.id+'"><span class="dot '+(d&&d.length>400?'done':'')+'">'+(d&&d.length>400?'✓':'')+'</span><span class="grow">'+esc(s.titre)+'<br><span class="meta">'+esc(s.source)+'</span></span>'+(s.reel?'<span class="tag real">Sujet réel</span>':'<span class="tag gen">Sujet probable</span>')+'</a>';});
+  P.sujets.forEach(function(s){var d=S.disserts[s.id];h+='<a href="#/d/'+s.id+'"><span class="dot '+(d&&d.length>400?'done':'')+'">'+(d&&d.length>400?'✓':'')+'</span><span class="grow">'+(isAr()&&s.ar?'<span dir="rtl" class="rtl" style="display:block">'+esc(s.ar)+'</span>':esc(s.titre))+'<br><span class="meta">'+esc(s.source)+'</span></span>'+(s.reel?'<span class="tag real">Sujet réel</span>':'<span class="tag gen">Sujet probable</span>')+'</a>';});
   return h+'</div>';
 }
 function pageDiss(id){
   var s=sujet(id);if(!s)return pageDissList();
-  var h='<div class="crumb"><a href="#/d">Dissertation</a> › Sujet</div><p>'+(s.reel?'<span class="tag real">Sujet réel</span>':'<span class="tag gen">Sujet probable (généré)</span>')+' <span class="meta">'+esc(s.source)+'</span></p><h1>'+esc(s.titre)+'</h1>';
-  if(s.ar)h+='<p class="ar">'+esc(s.ar)+'</p>';
+  var h='<div class="crumb"><a href="#/d">Dissertation</a> › Sujet</div><p>'+(s.reel?'<span class="tag real">Sujet réel</span>':'<span class="tag gen">Sujet probable (généré)</span>')+' <span class="meta">'+esc(s.source)+'</span></p>'+langBar();
+  if(isAr()&&s.ar)h+='<h1 dir="rtl" class="rtl">'+esc(s.ar)+'</h1><p class="meta">'+esc(s.titre)+'</p>';
+  else h+='<h1>'+esc(s.titre)+'</h1>'+(s.ar?'<p class="ar">'+esc(s.ar)+'</p>':'');
   h+='<div class="row" style="margin:10px 0"><button class="btn small" data-chrono="45">Lancer 45 minutes</button><b id="dclock" class="kpi"></b></div>';
-  h+='<textarea id="dtxt" placeholder="Écris ta dissertation ici. Elle est enregistrée automatiquement sur cet ordinateur.">'+esc(S.disserts[id]||'')+'</textarea><div class="meta" id="dcount"></div>';
-  h+='<details style="margin-top:18px"><summary class="btn ghost">Afficher le plan proposé (après avoir écrit)</summary><div class="lesson" style="margin-top:12px">'+s.plan+'</div></details>';
+  h+='<textarea id="dtxt" dir="auto" placeholder="Écris ta dissertation ici. Elle est enregistrée automatiquement sur cet ordinateur.">'+esc(S.disserts[id]||'')+'</textarea><div class="meta" id="dcount"></div>';
+  h+='<details style="margin-top:18px"><summary class="btn ghost">Afficher le plan proposé (après avoir écrit)</summary><div class="lesson'+(isAr()&&s._p?' rtl" dir="rtl':'')+'" style="margin-top:12px">'+(isAr()&&s._p?s._p:s.plan)+'</div></details>';
   h+='<div class="box" style="margin-top:18px">Pour une correction notée sur 5 ou sur 7 : copie ton texte et colle-le dans une conversation avec Claude dans ce projet.</div>';
   return h;
 }
@@ -383,9 +394,10 @@ var prev='';
 window.addEventListener('hashchange',function(){var k=location.hash.split('/').slice(0,3).join('/');render();if(k!==prev)window.scrollTo(0,0);prev=k;});
 document.getElementById('burger').addEventListener('click',function(){document.getElementById('nav').classList.toggle('open');});
 app.addEventListener('click',function(e){
-  var t=e.target.closest('[data-done],[data-ans],[data-qnext],[data-requiz],[data-newexam],[data-submit],[data-export],[data-reset],[data-chrono]');if(!t)return;var d=t.dataset;
+  var t=e.target.closest('[data-done],[data-ans],[data-qnext],[data-requiz],[data-newexam],[data-submit],[data-export],[data-reset],[data-chrono],[data-lang]');if(!t)return;var d=t.dataset;
   if(d.done){S.lecons[d.done]=1;save();location.hash=d.next;}
   else if(d.ans!==undefined&&Q&&Q.ans===null){Q.ans=+d.ans;var q=Q.qs[Q.i];if(Q.ans===q[2]){Q.ok++;noteOk(q);}else{Q.wrong.push(q);noteErr(q,Q.ans);}save();render();}
+  else if(d.lang){S.lang=d.lang==='ar'?'ar':'fr';save();render();}
   else if(d.qnext){Q.i++;Q.ans=null;render();window.scrollTo(0,0);}
   else if(d.requiz){startQuiz(d.requiz);render();}
   else if(d.newexam){if(S.exam&&!S.exam.done&&!confirm('Abandonner l\'examen en cours ?'))return;newExam();location.hash='#/examen';render();window.scrollTo(0,0);}
@@ -402,6 +414,16 @@ app.addEventListener('input',function(e){var t=e.target;
   if(t.id==='extxt'&&S.exam){S.exam.txt=t.value;save();}
   if(t.id==='dtxt'){var id=location.hash.split('/')[2];S.disserts[id]=t.value;save();count();}
 });
+(function(){var T={};
+  allModules().forEach(function(m){var a=AR[m.id];if(!a)return;m._ar={t:a.t,r:a.r,reel:a.reel,l:a.l||[]};
+    (m.quiz||[]).forEach(function(q,i){var x=a.q&&a.q[i];if(!x)return;var o=q.o||q[1];
+      q[5]={q:x[0],c:q[1].map(function(fr){var k=o.indexOf(fr),v=x[1][k];return v?v:fr;}),e:x[2]||''};T[q[0]]=q;});});
+  function relink(q){if(!q||q[5])return;var t=T[q[0]];if(!t)return;if(q[1].join('|')===t[1].join('|'))q[5]=t[5];else q[5]={q:t[5].q,c:q[1].map(function(fr){var k=t[1].indexOf(fr);return k>=0?t[5].c[k]:fr;}),e:t[5].e};}
+  window.__relink=function(){Object.keys(S.err||{}).forEach(function(k){relink(S.err[k].q);});if(S.exam){(S.exam.a||[]).forEach(relink);}};
+  var SA=AR.S||{};P.sujets.forEach(function(s){var a=SA[s.id];if(!a)return;if(a.t&&!s.ar)s.ar=a.t;s._p=a.p;});
+  var pa=parc('A');if(pa&&AR._A)pa._ar=AR._A;
+})();
 allModules().forEach(function(m){(m.quiz||[]).forEach(function(q,i){if(!q[4])q[4]=origine(m,i,q);});});
+window.__relink();
 render();if(AUTH&&SES)pull();
 })();
