@@ -96,3 +96,23 @@ table.t th{background:#f3f1ea}
 .lesson.rtl th,.lesson.rtl td{text-align:right}
 .opt.rtl{text-align:right}
 .exq [dir=rtl] label{text-align:right}
+
+/* schémas du cours */
+.fig{margin:18px 0;text-align:center}
+.fig svg{width:100%;max-width:620px;height:auto;display:block;margin:0 auto;background:#fbfaf6;border:1px solid var(--line);border-radius:10px}
+.fig figcaption{font-size:.88rem;color:var(--mut);margin:6px auto 0;max-width:620px;line-height:1.45}
+.fig text{font:13px "Segoe UI",system-ui,Arial,sans-serif;fill:#1c2421;stroke:none}
+.fig .ts{font-size:12px}.fig .tb{font-weight:700}.fig .tr{fill:#b3261e}.fig .tg{fill:#0b6b4f}.fig .tu{fill:#1d5fa8}.fig .to{fill:#b4530a}
+.fig .k{stroke:#1c2421;stroke-width:2;fill:none}.fig .k1{stroke:#1c2421;stroke-width:1;fill:none}.fig .kb{stroke:#1c2421;stroke-width:5;fill:none}
+.fig .ld{stroke:#b3261e;stroke-width:1.5;fill:none}.fig .ld2{stroke:#b3261e;stroke-width:2.5;fill:none}.fig .rv{stroke:#0b6b4f;stroke-width:2.5;fill:none}
+.fig .ac{stroke:#b3261e;stroke-width:3;fill:none}.fig .ac2{stroke:#b3261e;stroke-width:2.5;fill:none}
+.fig .dT{fill:rgba(29,95,168,.18);stroke:#1d5fa8;stroke-width:2}.fig .dM{fill:rgba(180,83,10,.2);stroke:#b4530a;stroke-width:2}
+.fig .dTl{stroke:#1d5fa8;stroke-width:2.5;fill:none}.fig .dMl{stroke:#b4530a;stroke-width:2.5;fill:none}
+.fig .bet{fill:#d5d2c8;stroke:#1c2421;stroke-width:1.5}.fig .bet2{fill:#e6e3da;stroke:#1c2421;stroke-width:1}
+.fig .sol{fill:#eee4c9;stroke:none}.fig .sol2{fill:#d2bf91;stroke:none}.fig .her{fill:#c9c2ae;stroke:#1c2421;stroke-width:1;stroke-dasharray:2 3}
+.fig .iso{fill:#f4dc86;stroke:#1c2421;stroke-width:1}.fig .pres{fill:rgba(179,38,30,.14);stroke:#b3261e;stroke-width:1.5}
+.fig .mire{fill:#fff;stroke:#b3261e;stroke-width:1.5}.fig .crit{fill:#b3261e;stroke:#7d1a15;stroke-width:1}
+.fig .wf{fill:#fff}.fig .wf2{fill:#fbfaf6}.fig .ds{stroke-dasharray:6 4}.fig .ds2{stroke-dasharray:3 6;opacity:.35}.fig .ax{stroke-dasharray:12 3 2 3}.fig .gr{opacity:.25}
+.fig .k.fl,.fig .k1.fl{fill:#1c2421}.fig .ld.fl,.fig .ld2.fl,.fig .ac.fl{fill:#b3261e}.fig .rv.fl{fill:#0b6b4f}.fig .dTl.fl{fill:#1d5fa8}.fig .dMl.fl{fill:#b4530a}
+.fig{overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:760px){.fig svg{min-width:470px}.fig figcaption{position:sticky;left:0}.lesson table{display:block;overflow-x:auto}}
